@@ -1,0 +1,167 @@
+{% extends 'base.html' %}{% block content %}
+<div class="emp-shell">
+{% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+
+{% if tab == 'home' %}
+<div class="greet-head">
+  <p class="greet-sub">{{ greeting }},</p>
+  <h1 class="greet-name">{{ user.name }}</h1>
+  <p class="muted">{{ today }}</p>
+</div>
+
+<section class="panel hero-card">
+  <form method="post" action="/punch" class="hero-punch-form" id="punch-form">
+    <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    <input type="hidden" name="lat" id="punch-lat" value="">
+    <input type="hidden" name="lon" id="punch-lon" value="">
+    <button class="circle-punch {{ 'out' if active else '' }}" id="punch-btn" name="action" value="{{ 'out' if active else 'in' }}">
+      <svg class="circle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span class="circle-label">{{ 'Clock Out' if active else 'Clock In' }}</span>
+      <span class="circle-time"><span id="clock-hm">--:--</span><sup id="clock-s">--</sup></span>
+    </button>
+  </form>
+  <div class="hero-info">
+    <div class="hero-badges">
+      <span class="status {{ 'on' if active else '' }}">{{ 'CLOCKED IN' if active else 'CLOCKED OUT' }}</span>
+      <span class="status" id="loc-status" data-office-lat="{{ office.lat if office else '' }}" data-office-lon="{{ office.lon if office else '' }}" data-office-rad="{{ office.radius_m if office else 200 }}">Locating…</span>
+    </div>
+    <div class="hero-meta">
+      <strong>{{ "Today's shift" if today_shift else "Today's status" }}</strong>
+      {% if today_shift %}
+        <p class="hero-shift">{{ shift_time_label(today_shift.start_time) }} – {{ shift_time_label(today_shift.end_time) }}{% if today_shift.label %} · {{ today_shift.label }}{% endif %}</p>
+      {% endif %}
+      {% if active %}
+        <p class="muted tiny">In since {{ time_label(active.clock_in) }} ({{ date_label(active.clock_in) }})</p>
+      {% else %}
+        <p class="muted tiny">Not clocked in · {{ user.employee_code }}</p>
+      {% endif %}
+      <p class="muted tiny" id="loc-msg" hidden></p>
+    </div>
+  </div>
+</section>
+
+<h2 class="qa-title">Quick Actions</h2>
+<div class="qa-grid">
+  <a class="panel qa-card" href="/me?tab=time">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    <strong>Attendance Calendar</strong>
+    <span class="muted tiny">{{ cal.present_count }} present · {{ cal.absent_count }} absent</span>
+  </a>
+  <a class="panel qa-card" href="/me?tab=history">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+    <strong>Recent Shifts</strong>
+    <span class="muted tiny">{{ rows|length }} recorded shifts</span>
+  </a>
+  <a class="panel qa-card" href="/me?tab=time">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19h16M7 15v-4M12 15V7M17 15v-2"/></svg>
+    <strong>Worked This Month</strong>
+    <span class="muted tiny">{{ cal.worked_hours }} total</span>
+  </a>
+  <a class="panel qa-card" href="/me?tab=me">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+    <strong>My Profile</strong>
+    <span class="muted tiny">{{ user.employee_code }}</span>
+  </a>
+</div>
+
+{% elif tab == 'time' %}
+<div class="greet-head">
+  <h1 class="greet-name">My time</h1>
+  <p class="muted">Your attendance and monthly records</p>
+</div>
+
+<div class="panel month-bar">
+  <a class="month-arrow" href="/me?tab=time&amp;month={{ cal.prev_month }}" aria-label="Previous month">&#8249;</a>
+  <strong>{{ cal.label }}</strong>
+  <a class="month-arrow" href="/me?tab=time&amp;month={{ cal.next_month }}" aria-label="Next month">&#8250;</a>
+</div>
+
+<div class="time-stats">
+  <div class="panel t-stat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5M9 2h6"/></svg>
+    <strong>{{ cal.worked_hours }}</strong>
+    <span>Worked</span>
+  </div>
+  <div class="panel t-stat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4"/></svg>
+    <strong>{{ cal.present_count }}</strong>
+    <span>Days present</span>
+  </div>
+  <div class="panel t-stat warn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+    <strong>{{ cal.absent_count }}</strong>
+    <span>Absent days</span>
+  </div>
+</div>
+
+<section class="panel cal-card" aria-label="Attendance calendar">
+  <div class="cal-weekdays"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+  <div class="cal-dots-grid">
+    {% for week in cal.weeks %}{% for cell in week %}
+      <div class="cal-cell {{ cell.status }} {{ 'today' if cell.is_today else '' }}" title="{{ cell.label }}">
+        <span class="cal-day-num">{{ cell.day if cell.in_month else '' }}</span>
+        {% if cell.status in ('present', 'absent') %}<span class="cal-dot {{ cell.status }}"></span>{% endif %}
+      </div>
+    {% endfor %}{% endfor %}
+  </div>
+  <div class="cal-dot-legend">
+    <span><i class="cal-dot present"></i> Present</span>
+    <span><i class="cal-dot absent"></i> Absent</span>
+  </div>
+</section>
+
+{% elif tab == 'history' %}
+<div class="greet-head">
+  <h1 class="greet-name">Attendance log</h1>
+  <p class="muted">Latest 30 recorded shifts</p>
+</div>
+<section class="panel">
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Duration</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ date_label(r.clock_in) }}</td><td>{{ time_label(r.clock_in) }}</td><td>{% if r.clock_out %}{{ time_label(r.clock_out) }}{% if date_label(r.clock_out)!=date_label(r.clock_in) %}<small>{{ date_label(r.clock_out) }}</small>{% endif %}{% else %}<span class="status on">Open</span>{% endif %}</td><td>{{ duration(r) }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No attendance recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+{% elif tab == 'me' %}
+<div class="greet-head">
+  <h1 class="greet-name">{{ user.name }}</h1>
+  <p class="muted">{{ user.employee_code }}{% if user.department %} · {{ user.department }}{% endif %}</p>
+</div>
+<section class="panel stack">
+  <div><span class="muted tiny">Employee code</span><div><strong>{{ user.employee_code }}</strong></div></div>
+  <div><span class="muted tiny">Department</span><div><strong>{{ user.department or '—' }}</strong></div></div>
+  <div><span class="muted tiny">Account status</span><div><span class="status on">Active</span></div></div>
+  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ user.csrf }}"><button class="subtle">Sign out</button></form>
+</section>
+{% endif %}
+</div>
+
+<nav class="bottom-nav" aria-label="Employee navigation">
+  <a class="bnav-item {{ 'active' if tab == 'home' else '' }}" href="/me?tab=home">
+    <span class="bnav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+    <span>Home</span>
+  </a>
+  <a class="bnav-item {{ 'active' if tab == 'time' else '' }}" href="/me?tab=time&amp;month={{ cal.month }}">
+    <span class="bnav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+    <span>Time</span>
+  </a>
+  <a class="bnav-item {{ 'active' if tab == 'history' else '' }}" href="/me?tab=history">
+    <span class="bnav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+    <span>History</span>
+  </a>
+  <a class="bnav-item {{ 'active' if tab == 'me' else '' }}" href="/me?tab=me">
+    <span class="bnav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+    <span>Me</span>
+  </a>
+</nav>
+{% if active %}
+<div class="confirm-backdrop" id="out-modal" hidden>
+  <div class="panel confirm-card" role="dialog" aria-modal="true" aria-labelledby="out-title">
+    <h2 id="out-title">Clock out now?</h2>
+    <p class="muted">You clocked in at {{ time_label(active.clock_in) }}. Confirm to end your current shift.</p>
+    <div class="confirm-actions">
+      <button type="button" class="subtle" id="out-cancel">Cancel</button>
+      <button type="button" class="primary out" id="out-confirm">Yes, Clock Out</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+<script src="/static/clock.js" defer></script>
+{% endblock %}
